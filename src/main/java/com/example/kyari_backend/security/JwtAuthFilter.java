@@ -31,14 +31,26 @@ public class JwtAuthFilter extends OncePerRequestFilter { // (Har request par to
             try {
                 Claims claims = jwtService.extractClaims(header.substring(7));
                 String email = claims.getSubject();
-                String role = claims.get("role", String.class);
+//                String role = claims.get("role", String.class);
+//
+//                var auth = new UsernamePasswordAuthenticationToken(
+//                        email, null, List.of(new SimpleGrantedAuthority("ROLE_" + role))
+//                );
+//                SecurityContextHolder.getContext().setAuthentication(auth);
 
-                var auth = new UsernamePasswordAuthenticationToken(
-                        email, null, List.of(new SimpleGrantedAuthority("ROLE_" + role))
-                );
-                SecurityContextHolder.getContext().setAuthentication(auth);
-            } catch (Exception ignored) {
+                String role = claims.get("role", String.class);
+                if (role != null) {
+                    String authority = role.startsWith("ROLE_") ? role : "ROLE_" + role;
+                    var auth = new UsernamePasswordAuthenticationToken(
+                            email, null, List.of(new SimpleGrantedAuthority(authority))
+                    );
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
+
+            } catch (Exception e) {
                 // Galat ya expired token hone par user unauthenticated rahega
+                System.err.println("JWT Filter Error: " + e.getMessage());
+
             }
         }
         chain.doFilter(req, res);
