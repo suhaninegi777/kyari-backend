@@ -67,4 +67,6 @@ public class AppDtos {
             LocalDateTime createdAt,
             List<OrderItemResponse> items
     ) {}
+
+    public record DeliveryBoyResponse(Long id, String fullName, String email, String mobileNumber) {}
 }

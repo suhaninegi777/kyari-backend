@@ -15,6 +15,7 @@ import com.example.kyari_backend.service.OrderService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.*;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,15 +24,17 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
 import org.springframework.util.*;
+
+
 
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
 
+    private final PasswordEncoder encoder;
     private final ProductRepository productRepo;
     private final OrderRepository orderRepo;
     private final UserRepository userRepo;
@@ -48,14 +51,17 @@ public class AdminController {
     @Value("${app.cloudinary.upload-preset}")
     private String uploadPreset;
 
+
+
     public AdminController(ProductRepository productRepo, OrderRepository orderRepo, UserRepository userRepo,
-                           ActivityLogRepository logRepo, OrderService orderService, ActivityLogService logService) {
+                           ActivityLogRepository logRepo, OrderService orderService, ActivityLogService logService,PasswordEncoder encoder) {
         this.productRepo = productRepo;
         this.orderRepo = orderRepo;
         this.userRepo = userRepo;
         this.logRepo = logRepo;
         this.orderService = orderService;
         this.logService = logService;
+        this.encoder = encoder;
     }
 
     @PostMapping("/products")
@@ -97,10 +103,12 @@ public class AdminController {
                 .map(orderService::toResponse);
     }
 
-    @GetMapping("/delivery-boys")
-    public List<User> deliveryBoys() {
-        return userRepo.findByRoleAndActiveTrue(Role.DELIVERY_BOY);
-    }
+//    @GetMapping("/delivery-boys")
+//    public List<User> deliveryBoys() {
+//        return userRepo.findByRoleAndActiveTrue(Role.DELIVERY_BOY);
+//    }
+
+
 
     @PatchMapping("/orders/{id}/assign")
     public AppDtos.OrderResponse assign(Authentication auth, @PathVariable Long id, @Valid @RequestBody AppDtos.AssignDeliveryRequest req) {
@@ -172,6 +180,35 @@ public class AdminController {
         String imageUrl = response.get("secure_url").toString();
 
         return Map.of("imageUrl", imageUrl);
+    }
+
+    @GetMapping("/delivery-boys")
+    public List<AppDtos.DeliveryBoyResponse> deliveryBoys() {
+        return userRepo.findByRoleAndActiveTrue(Role.DELIVERY_BOY).stream()
+                .map(u -> new AppDtos.DeliveryBoyResponse(u.getId(), u.getFullName(), u.getEmail(), u.getMobileNumber()))
+                .toList();
+    }
+
+    @PostMapping("/delivery-boys")
+    public AppDtos.DeliveryBoyResponse addDeliveryBoy(Authentication auth, @Valid @RequestBody AppDtos.RegisterRequest req) {
+        if (userRepo.existsByEmail(req.email())) {
+            throw new IllegalArgumentException("Email already registered");
+        }
+        if (userRepo.existsByMobileNumber(req.mobileNumber())) {
+            throw new IllegalArgumentException("Mobile number already registered");
+        }
+        User admin = userRepo.findByEmail(auth.getName()).orElseThrow();
+        User boy = new User();
+        boy.setFullName(req.fullName());
+        boy.setEmail(req.email());
+        boy.setMobileNumber(req.mobileNumber());
+        boy.setPasswordHash(encoder.encode(req.password()));
+        boy.setAddress(req.address());
+        boy.setRole(Role.DELIVERY_BOY);
+        User saved = userRepo.save(boy);
+
+        logService.log(admin, "DELIVERY_BOY_ADDED", "USER", String.valueOf(saved.getId()), saved.getEmail());
+        return new AppDtos.DeliveryBoyResponse(saved.getId(), saved.getFullName(), saved.getEmail(), saved.getMobileNumber());
     }
 
 
