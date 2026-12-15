@@ -187,6 +187,33 @@ public class OrderService {
         return toResponse(order);
     }
 
+    @Transactional
+    public AppDtos.OrderResponse resendDeliveryOtp(String boyEmail, Long orderId) {
+        User boy = userRepo.findByEmail(boyEmail).orElseThrow();
+        OrderData order = orderRepo.findById(orderId).orElseThrow();
+        if (order.getDeliveryBoy() == null || !order.getDeliveryBoy().getId().equals(boy.getId())) {
+            throw new IllegalStateException("This order is not assigned to you");
+        }
+        if (order.getStatus() != OrderStatus.OUT_FOR_DELIVERY) {
+            throw new IllegalStateException("OTP can only be resent when order is Out for Delivery");
+        }
+
+        String otp = String.format("%04d", random.nextInt(10000));
+        order.setDeliveryOtp(otp);
+        order.setDeliveryOtpHash(encoder.encode(otp));
+        orderRepo.save(order);
+
+        notifyService.notifyUser(
+                order.getCustomer(),
+                "New Delivery OTP: " + otp,
+                "Your new OTP is " + otp + ". Share it with " + boy.getFullName() + " to confirm delivery.",
+                "OTP",
+                order.getOrderCode()
+        );
+        logService.log(boy, "OTP_RESENT", "ORDER", order.getOrderCode(), "Delivery OTP resent");
+        return toResponse(order);
+    }
+
     private AppDtos.OrderResponse buildResponse(OrderData o, boolean showOtp) {
         List<AppDtos.OrderItemResponse> itemDtos = o.getItems().stream()
                 .map(i -> new AppDtos.OrderItemResponse(i.getProductNameSnapshot(), i.getUnitLabelSnapshot(), i.getUnitPriceInr(), i.getQuantity()))
@@ -200,6 +227,7 @@ public class OrderService {
                 otpForCustomer, o.getCreatedAt(), itemDtos
         );
     }
+
 
     @Transactional
     public AppDtos.OrderResponse cancelOrder(String actorEmail, Long orderId, String reason) {

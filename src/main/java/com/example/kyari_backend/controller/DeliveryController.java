@@ -37,4 +37,9 @@ public class DeliveryController {
     public AppDtos.OrderResponse verifyDelivery(Authentication auth, @PathVariable Long id, @Valid @RequestBody AppDtos.VerifyOtpRequest req) {
         return orderService.verifyOtpAndDeliver(auth.getName(), id, req.otp());
     }
+
+    @PostMapping("/orders/{id}/resend-otp")
+    public AppDtos.OrderResponse resendOtp(Authentication auth, @PathVariable Long id) {
+        return orderService.resendDeliveryOtp(auth.getName(), id);
+    }
 }
