@@ -194,9 +194,7 @@ public class AdminController {
         if (userRepo.existsByEmail(req.email())) {
             throw new IllegalArgumentException("Email already registered");
         }
-        if (userRepo.existsByMobileNumber(req.mobileNumber())) {
-            throw new IllegalArgumentException("Mobile number already registered");
-        }
+
         User admin = userRepo.findByEmail(auth.getName()).orElseThrow();
         User boy = new User();
         boy.setFullName(req.fullName());
